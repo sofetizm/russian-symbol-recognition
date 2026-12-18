@@ -1,0 +1,306 @@
+{
+  "train_examples": 20080,
+  "test_examples": 11216,
+  "history": {
+    "accuracy": [
+      0.9459163546562195,
+      0.9529880285263062,
+      0.9546314477920532,
+      0.9587151408195496,
+      0.9590139389038086
+    ],
+    "loss": [
+      0.17745572328567505,
+      0.15487991273403168,
+      0.14658214151859283,
+      0.13743357360363007,
+      0.13587403297424316
+    ]
+  },
+  "earlier_history": {
+    "accuracy": [
+      0.8967871069908142,
+      0.9239027500152588,
+      0.9340869188308716,
+      0.9396677017211914,
+      0.9427733421325684,
+      0.9471717476844788,
+      0.9501040577888489
+    ],
+    "loss": [
+      0.3699345588684082,
+      0.2584899365901947,
+      0.22144265472888947,
+      0.20369188487529755,
+      0.19305720925331116,
+      0.1769946664571762,
+      0.17070454359054565
+    ],
+    "val_accuracy": [
+      0.9526610374450684,
+      0.9601812362670898,
+      0.964423418045044,
+      0.9677979350090027,
+      0.9708831310272217,
+      0.972329318523407,
+      0.9718472957611084
+    ],
+    "val_loss": [
+      0.17386092245578766,
+      0.1433842033147812,
+      0.1307717114686966,
+      0.12259422987699509,
+      0.10963074862957001,
+      0.10908734053373337,
+      0.10811224579811096
+    ],
+    "learning_rate": [
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354,
+      0.0003000000142492354
+    ]
+  },
+  "accuracy_groups": {
+    "all": {
+      "total": 11216,
+      "previous_correct": 10858,
+      "correct": 10845
+    },
+    "original_letters": {
+      "total": 5868,
+      "previous_correct": 5653,
+      "correct": 5653
+    },
+    "new_forms": {
+      "total": 4619,
+      "previous_correct": 4483,
+      "correct": 4470
+    },
+    "signs": {
+      "total": 729,
+      "previous_correct": 722,
+      "correct": 722
+    },
+    "real_signs": {
+      "total": 209,
+      "previous_correct": 203,
+      "correct": 203
+    },
+    "generated_signs": {
+      "total": 520,
+      "previous_correct": 519,
+      "correct": 519
+    }
+  },
+  "per_class": {
+    "А": {
+      "total": 361,
+      "previous_correct": 348,
+      "correct": 343
+    },
+    "Б": {
+      "total": 357,
+      "previous_correct": 351,
+      "correct": 349
+    },
+    "В": {
+      "total": 364,
+      "previous_correct": 343,
+      "correct": 344
+    },
+    "Г": {
+      "total": 345,
+      "previous_correct": 335,
+      "correct": 336
+    },
+    "Д": {
+      "total": 360,
+      "previous_correct": 345,
+      "correct": 348
+    },
+    "Е": {
+      "total": 377,
+      "previous_correct": 359,
+      "correct": 360
+    },
+    "Ё": {
+      "total": 342,
+      "previous_correct": 337,
+      "correct": 335
+    },
+    "Ж": {
+      "total": 360,
+      "previous_correct": 345,
+      "correct": 349
+    },
+    "З": {
+      "total": 306,
+      "previous_correct": 297,
+      "correct": 302
+    },
+    "И": {
+      "total": 358,
+      "previous_correct": 320,
+      "correct": 323
+    },
+    "Й": {
+      "total": 275,
+      "previous_correct": 268,
+      "correct": 261
+    },
+    "К": {
+      "total": 283,
+      "previous_correct": 261,
+      "correct": 260
+    },
+    "Л": {
+      "total": 355,
+      "previous_correct": 348,
+      "correct": 347
+    },
+    "М": {
+      "total": 327,
+      "previous_correct": 318,
+      "correct": 319
+    },
+    "Н": {
+      "total": 313,
+      "previous_correct": 302,
+      "correct": 302
+    },
+    "О": {
+      "total": 302,
+      "previous_correct": 302,
+      "correct": 298
+    },
+    "П": {
+      "total": 278,
+      "previous_correct": 265,
+      "correct": 269
+    },
+    "Р": {
+      "total": 333,
+      "previous_correct": 325,
+      "correct": 324
+    },
+    "С": {
+      "total": 367,
+      "previous_correct": 358,
+      "correct": 360
+    },
+    "Т": {
+      "total": 359,
+      "previous_correct": 343,
+      "correct": 331
+    },
+    "У": {
+      "total": 309,
+      "previous_correct": 301,
+      "correct": 304
+    },
+    "Ф": {
+      "total": 360,
+      "previous_correct": 356,
+      "correct": 353
+    },
+    "Х": {
+      "total": 298,
+      "previous_correct": 285,
+      "correct": 285
+    },
+    "Ц": {
+      "total": 312,
+      "previous_correct": 295,
+      "correct": 294
+    },
+    "Ч": {
+      "total": 283,
+      "previous_correct": 271,
+      "correct": 270
+    },
+    "Ш": {
+      "total": 297,
+      "previous_correct": 289,
+      "correct": 292
+    },
+    "Щ": {
+      "total": 307,
+      "previous_correct": 297,
+      "correct": 295
+    },
+    "Ъ": {
+      "total": 219,
+      "previous_correct": 217,
+      "correct": 218
+    },
+    "Ы": {
+      "total": 302,
+      "previous_correct": 293,
+      "correct": 293
+    },
+    "Ь": {
+      "total": 215,
+      "previous_correct": 208,
+      "correct": 209
+    },
+    "Э": {
+      "total": 311,
+      "previous_correct": 309,
+      "correct": 309
+    },
+    "Ю": {
+      "total": 283,
+      "previous_correct": 280,
+      "correct": 279
+    },
+    "Я": {
+      "total": 269,
+      "previous_correct": 265,
+      "correct": 262
+    },
+    ".": {
+      "total": 13,
+      "previous_correct": 12,
+      "correct": 12
+    },
+    ",": {
+      "total": 130,
+      "previous_correct": 129,
+      "correct": 129
+    },
+    "#": {
+      "total": 107,
+      "previous_correct": 107,
+      "correct": 107
+    },
+    "!": {
+      "total": 130,
+      "previous_correct": 130,
+      "correct": 130
+    },
+    "?": {
+      "total": 130,
+      "previous_correct": 130,
+      "correct": 130
+    },
+    ":": {
+      "total": 130,
+      "previous_correct": 130,
+      "correct": 130
+    },
+    "%": {
+      "total": 89,
+      "previous_correct": 84,
+      "correct": 84
+    }
+  },
+  "connected_test": {
+    "total": 400,
+    "previous_correct": 73,
+    "correct": 400
+  }
+}
