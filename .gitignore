@@ -1,6 +1,7 @@
-.venv/
 __pycache__/
-.ipynb_checkpoints/
+*.py[cod]
+.venv/
 .DS_Store
-data/
-result/
+.ipynb_checkpoints/
+alphabet-work/
+new-results/

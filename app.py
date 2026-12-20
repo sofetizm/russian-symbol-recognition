@@ -1,177 +1,212 @@
-import tkinter as tk
+from collections import defaultdict
 from pathlib import Path
-from tkinter import messagebox, ttk
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
 
-from PIL import Image, ImageDraw
-from tensorflow import keras
+from recognition import Alphabet, Recognizer, MAX_SIGMA, REPETITIONS, SIDE, parse_sigma, percentage, write_trials
 
-from symbols import CLASSES, PREDICTION_MODES, format_score, prepare_image, rank_predictions, symbol_type
-
-CANVAS_SIZE = 360
-DRAW_SIZE = CANVAS_SIZE - 2
-RESULT_SIZE = 224
-PANEL_GAP = 12
-PERCENT_SIZE = CANVAS_SIZE - RESULT_SIZE - PANEL_GAP
-BRUSH_SIZE = 13
-BACKGROUND = "#e9e9eb"
-SURFACE = "#f7f7f8"
-TEXT = "#242428"
-BORDER = "#b9b9be"
-TRACK = "#dcdce1"
-BAR_COLORS = ("#4e4e58", "#767680", "#93939d")
-BAR_WIDTH = 87
-MODEL_PATH = Path(__file__).with_name("model.keras")
+BACKGROUND = '#e9e9eb'
+TEXT = '#25252a'
+MUTED = '#52525a'
+BORDER = '#bdbdc3'
+IMAGE_SCALE = 10
+IMAGE_SIZE = SIDE * IMAGE_SCALE
 
 
-class DrawingApp:
-    def __init__(self, root, model):
-        self.model = model
-        self.last_point = None
-        self.scores = None
-        self.image = Image.new("L", (DRAW_SIZE, DRAW_SIZE), "white")
-        self.pen = ImageDraw.Draw(self.image)
-        self.result = tk.StringVar()
-        self.mode = tk.StringVar(value=PREDICTION_MODES[0])
-
-        root.title("Распознавание букв и знаков")
-        root.configure(bg=BACKGROUND)
-        root.resizable(False, False)
-        panel = tk.Frame(root, bg=BACKGROUND, padx=18, pady=18)
-        panel.grid()
-
+class ImagePanel:
+    def __init__(self, parent, title):
+        self.frame = tk.Frame(parent, bg=BACKGROUND)
+        ttk.Label(self.frame, text=title, style='Image.TLabel', anchor='center').pack(fill='x', pady=(0, 7))
         self.canvas = tk.Canvas(
-            panel, width=DRAW_SIZE, height=DRAW_SIZE, bg="white", bd=0,
-            highlightthickness=1, highlightbackground=BORDER, cursor="crosshair",
+            self.frame, bg='white', width=IMAGE_SIZE, height=IMAGE_SIZE,
+            highlightthickness=1, highlightbackground=BORDER, bd=0,
         )
-        self.canvas.grid(row=0, column=0, sticky="nw")
-        self.canvas.bind("<Button-1>", self.start_stroke)
-        self.canvas.bind("<B1-Motion>", self.extend_stroke)
+        self.canvas.pack()
+        self.image = None
 
-        sidebar = tk.Frame(panel, bg=BACKGROUND)
-        sidebar.grid(row=0, column=1, padx=(PANEL_GAP, 0), sticky="n")
-        self.result_panel = self.make_panel(sidebar, RESULT_SIZE)
-        self.result_panel.grid(row=0, column=0)
-        tk.Label(
-            self.result_panel, textvariable=self.result, bg=SURFACE, fg=TEXT,
-            font=("TkFixedFont", 75, "bold"),
-        ).place(relx=0.5, rely=0.5, anchor="center")
+    def show(self, pixels=None):
+        self.canvas.delete('all')
+        self.image = None
+        if pixels is None:
+            return
 
-        self.score_panel = self.make_panel(sidebar, PERCENT_SIZE)
-        self.score_panel.grid(row=1, column=0, pady=(PANEL_GAP, 0))
-        self.ranking = tk.Frame(self.score_panel, bg=SURFACE)
-        self.ranking.place(relx=0.5, rely=0.5, anchor="center")
-        self.score_rows = []
-        for position, color in enumerate(BAR_COLORS):
-            symbol = tk.Label(
-                self.ranking, bg=SURFACE, fg=TEXT, width=9, anchor="w",
-                font=("TkDefaultFont", 11),
-            )
-            symbol.grid(row=position, column=0, pady=1)
-            bar = tk.Canvas(self.ranking, width=BAR_WIDTH, height=8, bg=TRACK, bd=0, highlightthickness=0)
-            bar.grid(row=position, column=1, padx=(5, 6))
-            fill = bar.create_rectangle(0, 0, 0, 8, fill=color, width=0)
-            percentage = tk.Label(
-                self.ranking, bg=SURFACE, fg=TEXT, width=6, anchor="e",
-                font=("TkDefaultFont", 11),
-            )
-            percentage.grid(row=position, column=2)
-            self.score_rows.append((symbol, bar, fill, percentage))
-        self.ranking.place_forget()
+        colors = []
+        for value in pixels:
+            shade = round(255 * (1 - max(0.0, min(1.0, value))))
+            colors.append(f'#{shade:02x}{shade:02x}{shade:02x}')
+        rows = ['{' + ' '.join(colors[start:start + SIDE]) + '}'
+                for start in range(0, len(colors), SIDE)]
+        bitmap = tk.PhotoImage(master=self.canvas, width=SIDE, height=SIDE)
+        bitmap.put(' '.join(rows))
+        self.image = bitmap.zoom(IMAGE_SCALE)
+        self.canvas.create_image(1, 1, image=self.image, anchor='nw')
 
-        buttons = tk.Frame(panel, bg=BACKGROUND)
-        buttons.grid(row=1, column=0, pady=(PANEL_GAP, 0), sticky="ew")
-        buttons.columnconfigure((0, 1, 2), weight=1)
-        ttk.Button(buttons, text="Распознать", command=self.recognize).grid(
-            row=0, column=0, sticky="nsew",
+
+class AlphabetApp:
+    def __init__(self, root, recognizer):
+        self.root = root
+        self.recognizer = recognizer
+        self.alphabet = recognizer.alphabet
+        self.trials = ()
+        self.by_entry = {}
+        self.noise = tk.StringVar(value='0.20')
+        self.verdict = tk.StringVar()
+        self.summary = tk.StringVar()
+
+        root.title('Распознавание букв при шуме')
+        root.configure(bg=BACKGROUND)
+        root.minsize(700, 560)
+        style = ttk.Style(root)
+        style.configure('TFrame', background=BACKGROUND)
+        style.configure('TLabel', background=BACKGROUND, foreground=TEXT)
+        family = root.tk.call('font', 'actual', 'TkDefaultFont', '-family')
+        style.configure('Image.TLabel', font=(family, 11, 'bold'))
+        style.configure('Detail.TLabel', foreground=MUTED)
+
+        frame = ttk.Frame(root, padding=18)
+        frame.pack(fill='both', expand=True)
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(4, weight=1)
+
+        controls = ttk.Frame(frame)
+        controls.grid(row=0, column=0, sticky='ew', pady=(0, 15))
+        controls.columnconfigure(4, weight=1)
+        ttk.Label(controls, text='Символ').grid(row=0, column=0, padx=(0, 8))
+        self.selector = ttk.Combobox(
+            controls, width=9, state='readonly', values=[entry.title for entry in self.alphabet.entries],
         )
-        ttk.Button(buttons, text="Очистить", command=self.clear).grid(
-            row=0, column=1, padx=(8, 0), sticky="nsew",
+        self.selector.grid(row=0, column=1, padx=(0, 20))
+        self.selector.current(0)
+        self.selector.bind('<<ComboboxSelected>>', self.show_source)
+        ttk.Label(controls, text='Шум σ').grid(row=0, column=2, padx=(0, 8))
+        spinner = ttk.Spinbox(
+            controls, from_=0, to=MAX_SIGMA, increment=0.01,
+            format='%.2f', textvariable=self.noise, width=6,
         )
-        menu = ttk.Combobox(
-            buttons, values=PREDICTION_MODES, textvariable=self.mode, state="readonly", width=11,
+        spinner.grid(row=0, column=3, padx=(0, 10))
+        ttk.Label(controls, text='0–1,00', style='Detail.TLabel').grid(row=0, column=4, sticky='w')
+        ttk.Button(controls, text='Распознать', command=self.run_one).grid(row=0, column=5)
+
+        images = ttk.Frame(frame)
+        images.grid(row=1, column=0, sticky='ew')
+        images.columnconfigure((0, 1, 2), weight=1, uniform='images')
+        self.panels = [
+            ImagePanel(images, 'Исходный символ'),
+            ImagePanel(images, 'Символ с шумом'),
+            ImagePanel(images, 'Распознанный символ'),
+        ]
+        for index, panel in enumerate(self.panels):
+            panel.frame.grid(row=0, column=index, padx=4, sticky='n')
+        ttk.Label(frame, textvariable=self.verdict).grid(
+            row=2, column=0, sticky='w', pady=(10, 12)
         )
-        menu.grid(row=0, column=2, padx=(8, 0), sticky="nsew")
-        menu.bind("<<ComboboxSelected>>", self.show_predictions)
 
-        root.bind("<Return>", lambda event: self.recognize())
-        root.bind("<Escape>", lambda event: self.clear())
+        actions = ttk.Frame(frame)
+        actions.grid(row=3, column=0, sticky='ew', pady=(0, 8))
+        actions.columnconfigure(3, weight=1)
+        ttk.Button(actions, text='Выбранный × 10', command=self.run_selected).grid(row=0, column=0)
+        ttk.Button(actions, text='5 букв × 10', command=self.run_demo).grid(row=0, column=1, padx=8)
+        ttk.Button(actions, text='Дубли × 10', command=self.run_controls).grid(row=0, column=2)
+        self.export = ttk.Button(actions, text='Сохранить CSV', command=self.export_results, state='disabled')
+        self.export.grid(row=0, column=4)
 
-    @staticmethod
-    def make_panel(parent, height):
-        return tk.Frame(
-            parent, width=RESULT_SIZE, height=height, bg=SURFACE,
-            highlightthickness=1, highlightbackground=BORDER,
+        self.table = ttk.Treeview(frame, columns=('symbol', 'correct', 'total', 'accuracy'), show='headings', height=5)
+        for key, title, width in (
+            ('symbol', 'Номер и буква', 180), ('correct', 'Угадал', 120),
+            ('total', 'Попыток', 120), ('accuracy', 'Точность', 130),
+        ):
+            self.table.heading(key, text=title)
+            self.table.column(key, width=width, minwidth=80, anchor='center')
+        self.table.grid(row=4, column=0, sticky='nsew')
+        self.table.bind('<<TreeviewSelect>>', self.show_table_entry)
+        ttk.Label(frame, textvariable=self.summary).grid(
+            row=5, column=0, sticky='w', pady=(8, 0)
         )
+        self.show_source()
 
-    def start_stroke(self, event):
-        self.reset_result()
-        self.last_point = (event.x, event.y)
-        self.draw_dot(event.x, event.y)
+    def selected(self):
+        return self.alphabet.entries[self.selector.current()]
 
-    def draw_dot(self, x, y):
-        radius = BRUSH_SIZE // 2
-        bounds = (x - radius, y - radius, x + radius, y + radius)
-        self.canvas.create_oval(*bounds, fill="black", outline="")
-        self.pen.ellipse(bounds, fill="black")
+    def show_source(self, event=None):
+        self.panels[0].show(self.selected().pixels)
+        self.panels[1].show()
+        self.panels[2].show()
+        self.verdict.set('')
 
-    def extend_stroke(self, event):
-        x, y = event.x, event.y
-        self.canvas.create_line(*self.last_point, x, y, width=BRUSH_SIZE, capstyle="round")
-        self.pen.line((self.last_point, (x, y)), fill="black", width=BRUSH_SIZE)
-        self.draw_dot(x, y)
-        self.last_point = (x, y)
+    def show_trial(self, trial):
+        self.panels[0].show(trial.original.pixels)
+        self.panels[1].show(trial.noisy)
+        self.panels[2].show(trial.prediction.pixels)
+        self.verdict.set('Угадал' if trial.correct else 'Не угадал')
 
-    def reset_result(self):
-        self.scores = None
-        self.result.set("")
-        self.ranking.place_forget()
-
-    def clear(self):
-        self.canvas.delete("all")
-        self.pen.rectangle((0, 0, DRAW_SIZE, DRAW_SIZE), fill="white")
-        self.last_point = None
-        self.reset_result()
-
-    def recognize(self):
+    def run(self, entries, repeats):
         try:
-            pixels = prepare_image(self.image)
-        except ValueError:
-            self.reset_result()
+            sigma = parse_sigma(self.noise.get())
+        except ValueError as error:
+            messagebox.showwarning('Уровень шума', str(error), parent=self.root)
             return
+        self.noise.set(f'{sigma:.2f}')
+        self.trials = self.recognizer.series(entries, sigma, repeats)
+        groups = defaultdict(list)
+        for trial in self.trials:
+            groups[trial.original.number].append(trial)
+        self.by_entry = groups
+        self.table.delete(*self.table.get_children())
+        for number, trials in groups.items():
+            total = len(trials)
+            correct = sum(trial.correct for trial in trials)
+            self.table.insert('', 'end', iid=str(number),
+                              values=(trials[0].original.title, correct, total, percentage(correct, total)))
+        correct = sum(trial.correct for trial in self.trials)
+        total = len(self.trials)
+        self.summary.set(f'Точность {percentage(correct, total)} ({correct} из {total})')
+        self.export.state(['!disabled'])
+        self.table.selection_set(str(entries[0].number))
+        self.show_table_entry()
 
-        self.scores = self.model(pixels[None, ..., None], training=False).numpy()[0]
-        self.show_predictions()
+    def show_table_entry(self, event=None):
+        selection = self.table.selection()
+        if selection:
+            trial = self.by_entry[int(selection[0])][-1]
+            self.selector.current(trial.original.number - 1)
+            self.show_trial(trial)
 
-    def show_predictions(self, event=None):
-        if self.scores is None:
-            return
+    def run_one(self):
+        self.run((self.selected(),), 1)
 
-        predictions = rank_predictions(self.scores, self.mode.get())
-        winner = predictions[0][0]
-        self.result.set(winner)
-        for (character, score), (label, bar, fill, percentage) in zip(predictions, self.score_rows, strict=True):
-            label.configure(text=f"{symbol_type(character)} {character}")
-            bar.coords(fill, 0, 0, BAR_WIDTH * score, 8)
-            percentage.configure(text=format_score(score))
-        self.ranking.place(relx=0.5, rely=0.5, anchor="center")
+    def run_selected(self):
+        self.run((self.selected(),), REPETITIONS)
+
+    def run_demo(self):
+        self.run(self.alphabet.demo, REPETITIONS)
+
+    def run_controls(self):
+        self.run(self.alphabet.controls, REPETITIONS)
+
+    def export_results(self):
+        target = filedialog.asksaveasfilename(
+            parent=self.root, defaultextension='.csv', initialfile='результаты.csv',
+            filetypes=[('CSV', '*.csv')],
+        )
+        if target:
+            try:
+                write_trials(Path(target), self.trials)
+            except OSError as error:
+                messagebox.showerror('Сохранение результатов', str(error), parent=self.root)
 
 
 def main():
     root = tk.Tk()
-    if not MODEL_PATH.is_file():
+    try:
+        recognizer = Recognizer(Alphabet())
+    except (OSError, ValueError, KeyError) as error:
         root.withdraw()
-        messagebox.showerror("Файл модели", "Помести model.keras в одну папку с app.py.")
+        messagebox.showerror('Ошибка загрузки', str(error), parent=root)
         root.destroy()
         return
-    model = keras.models.load_model(MODEL_PATH, compile=False)
-    if model.output_shape[-1] != len(CLASSES):
-        root.withdraw()
-        messagebox.showerror("Файл модели", f"Для программы нужна модель на {len(CLASSES)} символов.")
-        root.destroy()
-        return
-    DrawingApp(root, model)
+    AlphabetApp(root, recognizer)
     root.mainloop()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
